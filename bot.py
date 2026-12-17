@@ -175,7 +175,7 @@ def main():
     if MANUAL:
         top = sorted(found.values(), key=lambda d: -d["temp"])[:3]
         lines = [f"✅ Бот работает. Распознано сделок: {len(found)}, отправлено уведомлений: {sent}."]
-        lines += [f"{d['temp']}° · {d['age']} мин · {d['title'][:60]}" for d in top]
+        lines += [f"\n{d['temp']}° · {d['age']} мин · {d['title'][:60]}\n{d['url']}" for d in top]
         if not found:
             lines.append("⚠️ Ничего не распознано, пришлите лог запуска Claude.")
         try:

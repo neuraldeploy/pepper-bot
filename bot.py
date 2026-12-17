@@ -9,8 +9,8 @@ from urllib.parse import urljoin
 import requests
 from bs4 import BeautifulSoup
 
-TOKEN = os.environ["TG_TOKEN"]
-CHAT_ID = os.environ["TG_CHAT_ID"]
+TOKEN = os.environ["TG_TOKEN"].strip()
+CHAT_ID = os.environ["TG_CHAT_ID"].strip()
 MANUAL = os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
 
 MIN_TEMP = 300        # сколько огоньков нужно
@@ -121,6 +121,8 @@ def send(text):
         data={"chat_id": CHAT_ID, "text": text},
         timeout=30,
     )
+    if not r.ok:
+        print(f"Telegram ответил {r.status_code}: {r.text}")
     r.raise_for_status()
 
 

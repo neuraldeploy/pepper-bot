@@ -13,8 +13,11 @@ TOKEN = os.environ["TG_TOKEN"].strip()
 CHAT_ID = os.environ["TG_CHAT_ID"].strip()
 MANUAL = os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
 
-MIN_TEMP = 300        # сколько огоньков нужно
-MAX_AGE_MIN = 60      # сделке должно быть меньше N минут
+# Правила уведомлений: (минимум огоньков, максимальный возраст сделки в минутах).
+# Сработает любое из них. Pepper пишет возраст приблизительно ("около 2 часов"),
+# поэтому 59 исключает "около 1 часа", а 120 включает "около 2 часов".
+RULES = [(300, 59), (450, 120)]
+
 PAGES = [
     "https://www.pepper.ru/",
     "https://www.pepper.ru/new",
@@ -105,6 +108,10 @@ def parse(html):
     return deals
 
 
+def matches(deal):
+    return any(deal["temp"] >= t and deal["age"] <= a for t, a in RULES)
+
+
 def load_state():
     try:
         with open(STATE_FILE, encoding="utf-8") as f:
@@ -157,9 +164,9 @@ def main():
     for d in found.values():
         if d["id"] in state["seen"]:
             continue
-        if d["temp"] >= MIN_TEMP and d["age"] < MAX_AGE_MIN:
+        if matches(d):
             try:
-                send(f"🔥 {d['temp']}° за {d['age']} мин\n{d['title']}\n{d['url']}")
+                send(f"🔥 {d['temp']}° · возраст около {d['age']} мин\n{d['title']}\n{d['url']}")
             except requests.RequestException:
                 print("Не удалось отправить сообщение в Telegram: проверьте TG_TOKEN и TG_CHAT_ID")
                 send_errors += 1

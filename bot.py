@@ -13,10 +13,15 @@ TOKEN = os.environ["TG_TOKEN"].strip()
 CHAT_ID = os.environ["TG_CHAT_ID"].strip()
 MANUAL = os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
 
-# Правила уведомлений: (минимум огоньков, максимальный возраст сделки в минутах).
-# Сработает любое из них. Pepper пишет возраст приблизительно ("около 2 часов"),
-# поэтому 59 исключает "около 1 часа", а 120 включает "около 2 часов".
-RULES = [(300, 59), (450, 120)]
+# Правила уведомлений. Сработает любое из них.
+# Формат: (минимум огоньков, минимальный возраст в минутах, максимальный возраст в минутах).
+# Pepper пишет возраст приблизительно ("около 2 часов"), поэтому 59 исключает
+# "около 1 часа", а 120 включает "около 2 часов".
+RULES = [
+    (160, 5, 30),     # быстрый старт: 160+ огоньков у сделки возрастом 5-30 минут
+    (300, 0, 59),     # 300+ огоньков за первый час
+    (450, 0, 120),    # 450+ огоньков за два часа
+]
 
 PAGES = [
     "https://www.pepper.ru/",
@@ -109,7 +114,7 @@ def parse(html):
 
 
 def matches(deal):
-    return any(deal["temp"] >= t and deal["age"] <= a for t, a in RULES)
+    return any(deal["temp"] >= t and lo <= deal["age"] <= hi for t, lo, hi in RULES)
 
 
 def load_state():
@@ -160,6 +165,10 @@ def main():
                 pass
         sys.exit(1)
 
+    # в лог пишем три самые горячие сделки, чтобы видеть, что бот считал
+    for d in sorted(found.values(), key=lambda d: -d["temp"])[:3]:
+        print(f"топ: {d['temp']}° · {d['age']} мин · {d['title'][:60]}")
+
     sent = send_errors = 0
     for d in found.values():
         if d["id"] in state["seen"]:
@@ -181,7 +190,11 @@ def main():
 
     if MANUAL:
         top = sorted(found.values(), key=lambda d: -d["temp"])[:3]
-        lines = [f"✅ Бот работает. Распознано сделок: {len(found)}, отправлено уведомлений: {sent}."]
+        lines = [
+            f"✅ Бот работает. Распознано сделок: {len(found)}, отправлено уведомлений: {sent}.",
+            "Ниже три самые горячие сделки на сайте сейчас. Это проверка, а не уведомления: "
+            "под ваши правила они могут не подходить.",
+        ]
         lines += [f"\n{d['temp']}° · {d['age']} мин · {d['title'][:60]}\n{d['url']}" for d in top]
         if not found:
             lines.append("⚠️ Ничего не распознано, пришлите лог запуска Claude.")
